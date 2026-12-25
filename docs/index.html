@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self' https://api.github.com; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>Monitor de resíduos OpenFOAM</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<script src="grafico.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+
+<main id="tela-chave" class="tela-chave" hidden>
+  <form id="form-chave" class="cartao" novalidate>
+    <h1 class="marca"><span class="verde">$</span> monitor de resíduos</h1>
+    <p id="erro-chave" class="erro" role="alert" hidden></p>
+    <div class="campo">
+      <label for="repo">Repositório de dados</label>
+      <input id="repo" type="text" value="ElriCarai/residuos_dados" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="campo">
+      <label for="chave">Chave do GitHub</label>
+      <input id="chave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <p class="fraco">Crie uma <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">fine-grained token</a> somente leitura: em “Repository access”, escolha só o repositório de dados; em “Permissions”, “Contents: Read-only”. A chave fica salva neste navegador e só é enviada ao GitHub.</p>
+    <button type="submit" class="principal">Entrar</button>
+    <a href="?demo">Ver demonstração sem chave</a>
+  </form>
+</main>
+
+<div id="painel" class="painel" hidden>
+  <header>
+    <div class="marca"><span class="verde">$</span> monitor de resíduos <span class="sub">OpenFOAM</span></div>
+    <ul id="maquinas" class="maquinas" aria-label="Máquinas"></ul>
+    <div class="acoes">
+      <button type="button" id="abrir-novo" class="contorno">+ Acompanhar simulação</button>
+      <button type="button" id="sair">Sair</button>
+    </div>
+  </header>
+  <p id="aviso-demo" class="faixa" hidden>Demonstração: dados fictícios</p>
+  <p id="aviso" class="faixa alerta" role="status" hidden></p>
+  <p id="carregando" class="fraco" hidden>Carregando…</p>
+  <section id="vazio" class="cartao vazio" hidden>
+    <h2>Nenhuma simulação ainda</h2>
+    <p>Na máquina que roda o caso, dentro da pasta dele:</p>
+    <pre>residuos log.simpleFoam</pre>
+    <p class="fraco">A simulação aparece aqui sozinha.</p>
+  </section>
+
+  <div id="conteudo" class="colunas" hidden>
+    <section class="cartao lista" aria-label="Simulações">
+      <div class="lista-topo"><h2>Simulações</h2><span id="contagem" class="fraco"></span></div>
+      <div id="lista"></div>
+    </section>
+    <div class="principal-col">
+      <section class="cartao grafico" aria-label="Gráfico de resíduos">
+        <div class="titulo">
+          <div class="min0"><h1 id="nome-sim"></h1><div id="sub-sim" class="fraco quebra"></div></div>
+          <div id="estado-sim" class="estado-grande"></div>
+        </div>
+        <div class="controles">
+          <div class="botoes-campos">
+            <div id="campos" class="botoes-campos"></div>
+            <button type="button" id="abrir-outros" class="campo-bt" aria-expanded="false" aria-controls="outros"></button>
+          </div>
+          <div id="faixa-x" class="segmentado" role="group" aria-label="Trecho do gráfico">
+            <button type="button" data-faixa="tudo" aria-pressed="true">Tudo</button>
+            <button type="button" data-faixa="fim" aria-pressed="false">Trecho final</button>
+          </div>
+        </div>
+        <p id="limite" class="limite" role="alert" hidden></p>
+        <div id="outros" class="outros" hidden>
+          <label for="busca">Buscar campo</label>
+          <input id="busca" type="search" autocomplete="off" spellcheck="false">
+          <div id="lista-outros" class="botoes-campos rolagem"></div>
+        </div>
+        <div class="fraco">Resíduo inicial, escala log</div>
+        <div id="area" class="area" tabindex="0" role="group" aria-label="Gráfico: use as setas para ler os valores">
+          <div id="grade"></div>
+          <svg id="linhas" viewBox="0 0 1000 400" preserveAspectRatio="none" role="img" aria-label="Resíduo inicial de cada campo ao longo da simulação"></svg>
+          <div id="tol" class="tol" hidden><span></span></div>
+          <p id="sem-pontos" class="sem-pontos fraco" hidden>Nada para desenhar.</p>
+          <div id="cursor" class="cursor" hidden></div>
+          <div id="dica" class="dica" hidden></div>
+        </div>
+        <div id="eixo-x" class="eixo-x fraco"></div>
+        <div id="leitura" class="so-leitor" aria-live="polite"></div>
+      </section>
+      <div class="baixo">
+        <section class="cartao valores" aria-label="Valores atuais">
+          <dl id="numeros"></dl>
+          <div class="tabela-topo"><h2 id="titulo-tabela"></h2><button type="button" id="todos" aria-pressed="false">Mostrar todos</button></div>
+          <div id="caixa-tabela" class="caixa-tabela">
+            <table>
+              <thead><tr><th scope="col">Campo</th><th scope="col">Inicial</th><th scope="col">Final</th><th scope="col">Iter.</th></tr></thead>
+              <tbody id="linhas-tabela"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="cartao log" aria-label="Log">
+          <h2 id="titulo-log"></h2>
+          <pre id="log" tabindex="0"></pre>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog id="novo" aria-labelledby="titulo-novo">
+  <h2 id="titulo-novo">Acompanhar simulação</h2>
+  <div class="campo"><label for="novo-log">Arquivo de log</label><input id="novo-log" type="text" value="log.simpleFoam" autocapitalize="off" spellcheck="false"></div>
+  <div class="campo"><label for="novo-nome">Nome</label><input id="novo-nome" type="text" value="novo_caso" autocapitalize="off" spellcheck="false"></div>
+  <div class="campo"><span id="rotulo-comando">Rode na máquina da simulação</span><pre id="comando" aria-labelledby="rotulo-comando"></pre></div>
+  <p class="fraco">Antes, instale o comando <code>residuos</code> na máquina: veja o <a href="https://github.com/ElriCarai/residuos_openfoam#readme" target="_blank" rel="noopener noreferrer">README</a>.</p>
+  <div class="botoes-dialogo">
+    <button type="button" id="fechar-novo">Fechar</button>
+    <button type="button" id="copiar" class="principal">Copiar comando</button>
+  </div>
+</dialog>
+</body>
+</html>
